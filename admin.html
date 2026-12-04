@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>管理ページ</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+main{text-align:left;align-items:stretch}
+h1{font-size:22px;font-weight:500;margin:0;color:var(--teal)}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+input{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:#081226;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid div{background:rgba(255,255,255,.04);border-radius:8px;padding:10px;font-size:13px;color:var(--sub)}
+.grid b{display:block;font-size:22px;font-weight:500;color:var(--ink)}
+.go{width:100%;min-height:72px;font-size:22px}
+.danger{color:var(--red);border-color:var(--red)}
+</style>
+</head>
+<body>
+<main>
+<h1>管理ページ</h1>
+
+<section class="card" id="login">
+<h2>ログイン</h2>
+<label for="em">メールアドレス</label><input id="em" type="email" autocomplete="username">
+<label for="pw">パスワード</label><input id="pw" type="password" autocomplete="current-password">
+<div class="btns" style="justify-content:flex-start;margin-top:12px"><button class="pri" id="doLogin">ログイン</button></div>
+<p class="warn" id="lmsg"></p>
+</section>
+
+<div id="panel" hidden style="display:flex;flex-direction:column;gap:18px">
+<section class="card">
+<h2>いまの状況</h2>
+<div class="grid">
+<div>あいさんの準備<b id="host">－</b></div>
+<div>小窓で待機中の人<b id="lis">0</b></div>
+<div>状態<b id="st">待機</b></div>
+<div>枠主の動画位置<b id="pos">－</b></div>
+</div>
+</section>
+
+<section class="card">
+<h2>A：ボタンで開始</h2>
+<p>押すとすぐに本編が始まります（リスナー側は遅らせ時間の分だけ遅れて始まります）。</p>
+<div style="margin-top:12px"><button class="pri go" id="start">開始</button></div>
+<div class="btns" style="justify-content:flex-start;margin-top:12px">
+<button class="sec danger" id="stop">停止して最初に戻す</button>
+</div>
+</section>
+
+<section class="card">
+<h2>B：保険の開始時刻</h2>
+<p>Aを押さなかったときは、この時刻に自動で始まります。</p>
+<label for="bk">開始時刻</label><input id="bk" type="datetime-local" step="1">
+<div class="btns" style="justify-content:flex-start;margin-top:12px">
+<button class="sec" id="saveBk">保存</button><button class="sec" id="clrBk">取り消す</button>
+</div>
+<p class="small" id="bkNow" style="margin-top:8px"></p>
+</section>
+
+<section class="card">
+<h2>リスナー側の遅らせ時間</h2>
+<p>Spoonの配信の遅れに合わせて、リスナーの動画だけ遅らせます。再生中に変えても反映されます。</p>
+<label for="dl">秒（0〜8）</label><input id="dl" type="number" min="0" max="8" step="0.1" value="3">
+<div class="btns" style="justify-content:flex-start;margin-top:12px">
+<button class="sec" id="dm">−0.5</button><button class="sec" id="dp">＋0.5</button><button class="sec" id="saveDl">保存</button>
+</div>
+<p class="small" id="dlNow" style="margin-top:8px"></p>
+</section>
+<p class="warn" id="msg"></p>
+</div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const LEAD = 0, INTRO = window.HB_INTRO || 15;
+const db = HB.init();
+if (!db) { $("lmsg").textContent = "config.js にFirebaseの設定を貼り付けてください"; }
+let offset = 0, control = {};
+const now = () => Date.now() + offset;
+const fail = e => $("msg").textContent = "保存できませんでした：" + (e && e.code || e);
+
+if (db) {
+  firebase.auth().onAuthStateChanged(u => {
+    $("login").hidden = !!u; $("panel").hidden = !u;
+    $("panel").style.display = u ? "flex" : "none";
+    if (u) watch();
+  });
+  $("doLogin").addEventListener("click", () => {
+    $("lmsg").textContent = "";
+    firebase.auth().signInWithEmailAndPassword($("em").value.trim(), $("pw").value)
+      .catch(() => $("lmsg").textContent = "ログインできませんでした。メールアドレスとパスワードを確認してください");
+  });
+}
+
+let watching = false;
+function watch() {
+  if (watching) return; watching = true;
+  db.ref(".info/serverTimeOffset").on("value", s => offset = s.val() || 0);
+  db.ref("control").on("value", s => {
+    control = s.val() || {};
+    const d = (Number(control.delayMs) || 0) / 1000;
+    $("dlNow").textContent = "現在の設定：" + d.toFixed(1) + "秒";
+    if (document.activeElement !== $("dl")) $("dl").value = d.toFixed(1);
+    if (control.backupAt) {
+      const t = new Date(control.backupAt);
+      $("bkNow").textContent = "保存済み：" + t.toLocaleString("ja-JP");
+    } else $("bkNow").textContent = "未設定";
+  });
+  db.ref("presence/host").on("value", s => { const n = s.numChildren(); $("host").textContent = n ? "OK" : "まだ"; $("host").style.color = n ? "var(--teal)" : "var(--red)"; });
+  db.ref("presence/listeners").on("value", s => $("lis").textContent = s.numChildren());
+  setInterval(show, 250);
+}
+function show() {
+  if (control.stopped) { $("st").textContent = "停止中"; $("pos").textContent = "－"; return; }
+  const base = control.startAt || control.backupAt;
+  if (!base) { $("st").textContent = "待機"; $("pos").textContent = "－"; return; }
+  const sec = (now() - base) / 1000;
+  if (sec < -INTRO) { $("st").textContent = control.startAt ? "待機" : "時刻待ち"; $("pos").textContent = "あと" + Math.ceil(-sec) + "秒"; }
+  else if (sec < 0) { $("st").textContent = "まもなく"; $("pos").textContent = "あと" + Math.ceil(-sec) + "秒"; }
+  else { $("st").textContent = "再生中"; const m = Math.floor(sec / 60), ss = Math.floor(sec % 60); $("pos").textContent = m + ":" + String(ss).padStart(2, "0"); }
+}
+
+$("start").addEventListener("click", () => {
+  if (control.startAt && !control.stopped && now() - control.startAt < 600000 && !window.__confirmRestart) {
+    window.__confirmRestart = true; $("start").textContent = "もう一度押すと最初からやり直します"; setTimeout(() => { window.__confirmRestart = false; $("start").textContent = "開始"; }, 4000); return;
+  }
+  window.__confirmRestart = false; $("start").textContent = "開始";
+  db.ref("control").update({ startAt: now() + LEAD * 1000, stopped: false }).catch(fail);
+});
+$("stop").addEventListener("click", () => db.ref("control").update({ startAt: null, stopped: true }).catch(fail));
+
+$("saveBk").addEventListener("click", () => {
+  const v = $("bk").value; if (!v) { $("msg").textContent = "開始時刻を入力してください"; return; }
+  $("msg").textContent = "";
+  db.ref("control").update({ backupAt: new Date(v).getTime(), stopped: false }).catch(fail);
+});
+$("clrBk").addEventListener("click", () => db.ref("control").update({ backupAt: null }).catch(fail));
+
+const clampD = x => Math.min(8, Math.max(0, Math.round(x * 10) / 10));
+$("dm").addEventListener("click", () => $("dl").value = clampD(Number($("dl").value) - 0.5).toFixed(1));
+$("dp").addEventListener("click", () => $("dl").value = clampD(Number($("dl").value) + 0.5).toFixed(1));
+$("saveDl").addEventListener("click", () => db.ref("control").update({ delayMs: Math.round(clampD(Number($("dl").value)) * 1000) }).catch(fail));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Welcome</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+<p class="hb">Welcome</p>
+<p class="to">to</p>
+<p class="nm">My Room</p>
+<div class="rule"></div>
+
+<p class="warn" id="mobile" hidden>このページはPCで開いてください</p>
+
+<div id="pre" class="btns" style="flex-direction:column;align-items:center">
+<button class="pri big" id="ready">準備OK</button>
+<p class="small">押したら、このページを開いたままお待ちください</p>
+</div>
+
+<video id="v" playsinline preload="auto" poster="poster.png" hidden></video>
+<p class="state" id="state" hidden>待機中</p>
+<p class="warn" id="msg"></p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script src="sky.js"></script>
+<script>
+{
+const v = document.getElementById("v"), msg = document.getElementById("msg"), stateEl = document.getElementById("state");
+v.src = window.HB_VIDEOS.audio;
+if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) document.getElementById("mobile").hidden = false;
+let ready = false;
+const labels = { wait: "待機中", soon: "まもなく始まります", play: "再生中", end: "ありがとうございました", blocked: "もう一度「準備OK」を押してください", noconfig: "設定がまだです（config.js）" };
+const s = HB.start({
+  role: "host", video: v, ready: () => ready,
+  onState: st => {
+    stateEl.textContent = labels[st] || st;
+    if (st === "blocked") { document.getElementById("pre").hidden = false; ready = false; }
+  }
+});
+document.getElementById("ready").addEventListener("click", async () => {
+  msg.textContent = "";
+  try {
+    v.muted = false;
+    await v.play(); v.pause(); v.currentTime = 0;
+    ready = true;
+    document.getElementById("pre").hidden = true;
+    v.hidden = false; stateEl.hidden = false;
+    s && s.markReady();
+  } catch (e) { msg.textContent = "準備できませんでした。もう一度押してください"; }
+});
+}
+</script>
+</body>
+</html>

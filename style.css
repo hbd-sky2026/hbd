@@ -1,0 +1,26 @@
+:root{color-scheme:dark;--ink:#E8F3F5;--sub:#9FB8C0;--teal:#9FE3D4;--line:#2F7F78;--red:#E07A7F;--edge:#1E3A48}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{background:#03060F;color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:36px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.hb{font-family:"Cormorant Garamond",serif;font-size:clamp(28px,7vw,42px);letter-spacing:.1em;color:var(--teal);line-height:1.05;margin:0}
+.to{font-size:13px;letter-spacing:.3em;color:var(--sub);margin:-6px 0}
+.nm{font-size:clamp(26px,7vw,36px);font-weight:500;letter-spacing:.14em;margin:0}
+.rule{width:64px;height:1px;background:var(--red)}
+video{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;border:1px solid var(--edge)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button{font:inherit;font-size:16px;min-height:48px;padding:0 22px;border-radius:999px;cursor:pointer}
+.pri{background:var(--teal);color:#04342C;border:0;font-weight:500}
+.sec{background:transparent;color:var(--teal);border:1px solid var(--line)}
+.big{min-height:64px;font-size:20px;padding:0 40px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.card{width:100%;text-align:left;background:rgba(6,14,32,.85);border:1px solid var(--edge);border-radius:12px;padding:16px}
+.card h2{font-size:16px;font-weight:500;margin:0 0 8px;color:var(--teal)}
+.card ol,.card p{margin:0;color:var(--sub);font-size:15px}
+.card ol{padding-left:1.3em}
+.state{font-size:15px;color:var(--teal);border:1px solid var(--edge);border-radius:999px;padding:4px 14px;margin:0}
+.warn{font-size:14px;color:var(--red);min-height:1.4em;margin:0}
+.small{font-size:13px;color:var(--sub);margin:0}
+@media (prefers-reduced-motion:reduce){#sky{display:none}}
