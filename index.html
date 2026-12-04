@@ -38,12 +38,26 @@ main.watch{max-width:1280px;gap:16px}
   .head .hb{font-size:30px}.head .to{margin:0}.head .nm{font-size:26px}
   .head .rule{display:none}
 }
+.inapp{width:100%;background:#E07A7F;color:#2A0E10;border-radius:12px;padding:14px 16px;text-align:left}
+.inapp b{display:block;font-size:16px;font-weight:500;margin-bottom:4px}
+.inapp p{margin:0 0 10px;font-size:14px;line-height:1.6}
+.inapp .btns{justify-content:flex-start}
+.inapp button,.inapp a.bt{background:#2A0E10;color:#fff;border:0;min-height:44px;padding:0 18px;border-radius:999px;font:inherit;font-size:15px;display:inline-flex;align-items:center;text-decoration:none}
 kbd{font-family:inherit;font-size:12px;border:1px solid #3A5562;border-radius:4px;padding:0 5px;color:var(--ink)}
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
 <main class="watch">
+<div class="inapp" id="inapp" hidden>
+<b>Spoonの中で開いています</b>
+<p>このままだと、小窓を出してSpoonのコメントを見ることができません。下のボタンでブラウザ（Safari / Chrome）で開き直してください。</p>
+<div class="btns">
+<a class="bt" id="openExt" href="#">ブラウザで開く</a>
+<button id="copyUrl">URLをコピー</button>
+</div>
+<p id="inappMsg" style="margin:8px 0 0"></p>
+</div>
 <div class="head">
 <p class="hb">Welcome</p>
 <p class="to">to</p>
@@ -81,6 +95,7 @@ kbd{font-family:inherit;font-size:12px;border:1px solid #3A5562;border-radius:4p
 <section class="card only-sp">
 <h2>スマホでの見かた</h2>
 <ol>
+<li>SpoonのリンクからSpoonの中で開いた場合は、上の「ブラウザで開く」か「URLをコピー」でSafari / Chromeで開き直す（Spoonの中のままだと、閉じたときに小窓も消えます）</li>
 <li>「小窓で見る」を押す</li>
 <li>小窓を2本指で広げて大きくする（文字が読みやすくなります）</li>
 <li>Spoonに戻る</li>
@@ -113,6 +128,21 @@ kbd{font-family:inherit;font-size:12px;border:1px solid #3A5562;border-radius:4p
 const $ = id => document.getElementById(id);
 const v = $("v"), player = $("player"), msg = $("msg");
 v.src = window.HB_VIDEOS.silent;
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+const isAndroid = /Android/.test(ua);
+const inApp = (isIOS && !/Safari\//.test(ua)) || (isAndroid && /; wv\)/.test(ua)) || /Spoon|FBAN|FBAV|Instagram|Line\/|Twitter/i.test(ua);
+if (inApp) {
+  $("inapp").hidden = false;
+  const url = location.href.split("#")[0];
+  $("openExt").href = isIOS ? "x-safari-" + url : "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;end";
+  $("openExt").addEventListener("click", () => setTimeout(() => { $("inappMsg").textContent = "開かない場合は「URLをコピー」を押して、SafariやChromeに貼り付けてください"; }, 1500));
+  $("copyUrl").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); $("inappMsg").textContent = "コピーしました。SafariやChromeのアドレス欄に貼り付けてください"; }
+    catch (e) { $("inappMsg").textContent = "コピーできませんでした。URL：" + url; }
+  });
+}
+
 const labels = { wait: "待機中", soon: "まもなく始まります", play: "同時再生中", end: "ありがとうございました", blocked: "画面をタップしてください", noconfig: "設定がまだです（config.js）" };
 let st = "";
 const s = HB.start({ role: "listener", video: v, onState: x => { st = x; $("state").textContent = labels[x] || x; $("live").classList.toggle("on", x === "play" || x === "soon"); } });

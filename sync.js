@@ -80,6 +80,19 @@ window.HB = (function () {
       }
     }
 
+    // 視聴者が勝手に操作できないようにする（右クリック保存・小窓のスキップ/一時停止ボタンを無効化）
+    video.removeAttribute("controls");
+    try { video.setAttribute("controlsList", "nodownload noplaybackrate noremoteplayback"); video.disablePictureInPicture = false; } catch (e) {}
+    video.addEventListener("contextmenu", e => e.preventDefault());
+    if ("mediaSession" in navigator) {
+      const noop = () => { tick(); };
+      ["play", "pause", "stop", "seekto"].forEach(a => { try { navigator.mediaSession.setActionHandler(a, noop); } catch (e) {} });
+      ["seekbackward", "seekforward", "previoustrack", "nexttrack", "skipad"].forEach(a => { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) {} });
+    }
+    // 早送り・巻き戻しされても、すぐ正しい位置に戻す
+    video.addEventListener("seeked", () => setTimeout(tick, 50));
+    video.addEventListener("ratechange", () => { if (Math.abs(video.playbackRate - 1) > 0.1) video.playbackRate = 1; });
+
     // Spoonなど他のアプリに止められたら、すぐに再開する
     video.addEventListener("pause", () => { if (wantPlay) setTimeout(tick, 300); });
     video.addEventListener("timeupdate", tick);
